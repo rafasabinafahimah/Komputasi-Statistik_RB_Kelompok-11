@@ -1,0 +1,216 @@
+---
+title: "Tugas Besar Komputasi Statistik"
+author: "Kelompok 11 - RB"
+date: "2026-11-16"
+output: html_document
+---
+
+# 1. Persiapan Data
+
+```{r}
+install.packages("readxl")
+# Memanggil package
+library(readxl)
+
+# Membaca file Excel
+data <- read_excel(
+  "C:/Users/User/Downloads/Dataset_Setelah-Cleaning_Terbaru.xlsx",
+  sheet = "Sheet1"
+)
+
+# Mengambil variabel yang digunakan
+data_jackknife <- data.frame(
+  IPK = data$`IPKTerakhir:`,
+  Jam_Belajar = data$`Rata-rata belajar perminggu (dalam jam) :`
+)
+
+# Mengubah tipe data menjadi numeric
+data_jackknife$IPK <- as.numeric(
+  as.character(data_jackknife$IPK)
+)
+
+data_jackknife$Jam_Belajar <- as.numeric(
+  as.character(data_jackknife$Jam_Belajar)
+)
+
+# Memeriksa struktur data
+str(data_jackknife)
+
+# Memeriksa missing value
+colSums(is.na(data_jackknife))
+
+# Menghapus observasi yang memiliki missing value
+data_jackknife <- na.omit(data_jackknife)
+
+# Melihat jumlah observasi
+n <- nrow(data_jackknife)
+
+cat("Jumlah observasi:", n)
+```
+
+```{r}
+library(readr)
+Dataset_Setelah_Cleaning_Terbaru <- read_csv("Dataset_Setelah-Cleaning_Terbaru.xlsx")
+View(Dataset_Setelah_Cleaning_Terbaru)
+```
+
+```{r}
+library(readxl)
+data <- read_excel("Dataset_Setelah-Cleaning_Terbaru.xlsx", sheet = "Sheet1")
+```
+
+# 2. Menghitung korelasi Pearson
+
+```{r}
+data_jackknife <- data.frame(
+  IPK = as.numeric(as.character(data$`IPKTerakhir:`)),
+  Jam_Belajar = as.numeric(as.character(data$`Rata-rata belajar perminggu (dalam jam) :`))
+)
+
+data_jackknife <- na.omit(data_jackknife)
+n <- nrow(data_jackknife)
+cat("Jumlah observasi:", n, "\n")
+
+korelasi_awal <- cor(
+  data_jackknife$IPK,
+  data_jackknife$Jam_Belajar,
+  method = "pearson"
+)
+
+cat("Korelasi Pearson:", korelasi_awal, "\n")
+```
+
+# 3. Melakukan resampling Jackknife
+
+```{r}
+n <- nrow(data_jackknife)
+korelasi_jackknife <- numeric(n)
+
+for (i in 1:n) {
+  data_jack <- data_jackknife[-i, ]
+  korelasi_jackknife[i] <- cor(
+    data_jack$IPK,
+    data_jack$Jam_Belajar,
+    method = "pearson"
+  )
+}
+
+head(korelasi_jackknife)
+korelasi_jackknife
+```
+
+# 4. Menghitung rata-rata Jackknife
+
+```{r}
+rata_jackknife <- mean(korelasi_jackknife)
+
+# Menampilkan hasil
+cat("Rata-rata Jackknife:", rata_jackknife)
+```
+
+# 5. Menghitung estimasi Jackknife terkoreksi bias
+
+```{r}
+estimasi_jackknife <- (n * korelasi_awal) -
+  ((n - 1) * rata_jackknife)
+
+# Menampilkan hasil
+cat("Estimasi Jackknife:", estimasi_jackknife)
+```
+
+# 6. Menghitung Standard Error Jackknife
+
+```{r}
+SE_jackknife <- sqrt(
+  ((n - 1) / n) *
+    sum((korelasi_jackknife - rata_jackknife)^2)
+)
+
+# Menampilkan hasil
+cat("Standard Error Jackknife:", SE_jackknife)
+```
+
+# 7. Menghitung interval kepercayaan 95%
+
+```{r}
+batas_bawah <- estimasi_jackknife -
+  (1.96 * SE_jackknife)
+
+batas_atas <- estimasi_jackknife +
+  (1.96 * SE_jackknife)
+
+# Menampilkan hasil
+cat("Batas bawah:", batas_bawah, "\n")
+cat("Batas atas:", batas_atas, "\n")
+```
+
+# 8. Visualisasi hasil Jackknife
+
+## Histogram korelasi Jackknife
+
+```{r}
+hist(
+  korelasi_jackknife,
+  main = "Distribusi Korelasi Jackknife",
+  xlab = "Nilai Korelasi Pearson",
+  ylab = "Frekuensi",
+  col = "red",
+  border = "black"
+)
+```
+
+## Scatter plot hubungan IPK dan jam belajar
+
+```{r}
+plot(
+  data_jackknife$Jam_Belajar,
+  data_jackknife$IPK,
+  main = "Hubungan IPK dengan Rata-rata Jam Belajar",
+  xlab = "Rata-rata Belajar per Minggu (Jam)",
+  ylab = "IPK Terakhir",
+  pch = 19,
+  col = "blue"
+)
+
+# Menambahkan garis regresi
+abline(
+  lm(IPK ~ Jam_Belajar, data = data_jackknife),
+  col = "red",
+  lwd = 2
+)
+```
+
+## Hasil Analisis
+
+```{r}
+hasil <- data.frame(
+  Keterangan = c(
+    "Jumlah Observasi",
+    "Korelasi Pearson",
+    "Rata-rata Jackknife",
+    "Estimasi Jackknife",
+    "Standard Error",
+    "Batas Bawah IK 95%",
+    "Batas Atas IK 95%"
+  ),
+
+  Nilai = c(
+    n,
+    korelasi_awal,
+    rata_jackknife,
+    estimasi_jackknife,
+    SE_jackknife,
+    batas_bawah,
+    batas_atas
+  )
+)
+
+print(hasil)
+```
+
+## Nilai Bias
+
+```{r}
+bias_jackknife <- (n - 1) * (rata_jackknife - korelasi_awal)
+cat("Bias Jackknife:", bias_jackknife, "\n"
+```
